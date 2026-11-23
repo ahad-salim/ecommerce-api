@@ -8,12 +8,16 @@ import {
   refreshTokenExpiryDate,
 } from "../utils/jwt.js";
 import AppError from "../utils/AppError.js";
-import { generateEmailVerificationToken, hashToken } from "../utils/emailVerificationToken.js";
+import {
+  generateEmailVerificationToken,
+  hashToken,
+} from "../utils/emailVerificationToken.js";
 import {
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from "./email.service.js";
-import crypto from "crypto"
+import crypto from "crypto";
+import logger from "../utils/logger.js";
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
@@ -60,7 +64,13 @@ async function issueRefreshToken(userId) {
   return refreshToken;
 }
 
-async function registerNewUser({ name, email, password, role = "customer", isVerified = false }) {
+async function registerNewUser({
+  name,
+  email,
+  password,
+  role = "customer",
+  isVerified = false,
+}) {
   const exist = await checkIfUserExist(email);
 
   if (exist) {
@@ -86,9 +96,8 @@ async function registerNewUser({ name, email, password, role = "customer", isVer
     try {
       await sendVerificationEmail(newUser.email, token);
     } catch (err) {
-      console.error
-      (
-        { userId: String(newUser._id), err: err.message },
+      logger.error(
+        { userId: String(newUser._id), err },
         "Verification email failed",
       );
     }
@@ -144,8 +153,8 @@ async function resendVerificationEmail(email) {
   try {
     await sendVerificationEmail(user.email, token);
   } catch (err) {
-    console.error(
-      { userId: String(user._id), err: err.message },
+    logger.error(
+      { userId: String(user._id), err },
       "Verification email failed",
     );
   }
@@ -306,10 +315,7 @@ async function forgotPassword(email) {
   );
 
   sendPasswordResetEmail(user.email, token).catch((err) =>
-    console.error(
-      { userId: String(user._id), err: err.message },
-      "Reset email failed",
-    ),
+    logger.error({ userId: String(user._id), err }, "Reset email failed"),
   );
 }
 

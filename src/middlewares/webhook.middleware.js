@@ -8,7 +8,7 @@ export default function verifyWebhookToken(req, res, next) {
   const expected = process.env.WEBHOOK_TOKEN;
 
   if (!expected) {
-    console.error("WEBHOOK_TOKEN_NOT_CONFIGURED");
+    logger.error("WEBHOOK_TOKEN_NOT_CONFIGURED");
     return errorResponse(
       res,
       "Webhook is not configured",
