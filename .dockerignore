@@ -5,5 +5,4 @@ npm-debug.log
 .gitignore
 coverage
 Dockerfile
-docker-compose.yml
 uploads
