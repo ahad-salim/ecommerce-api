@@ -30,9 +30,10 @@ import { setupSwagger } from "./config/swagger.js";
 import logger from "./utils/logger.js";
 
 const app = express();
-app.set("trust proxy", 1);
 
 app.disable("x-powered-by");
+
+if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
 
 app.use(requestId);
 app.use(httpsOnly);

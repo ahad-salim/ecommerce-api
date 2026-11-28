@@ -17,6 +17,14 @@ export default function errorHandler(err, req, res, next) {
     );
   }
 
+  if (err.name === "MulterError") {
+    const message =
+      err.code === "LIMIT_FILE_SIZE"
+        ? "Image is too large (maximum 2 MB)"
+        : "Invalid file upload";
+    return errorResponse(res, message, [err.code], 400);
+  }
+
   if (err.code === 11000) {
     const field = Object.keys(err.keyPattern || {})[0];
 

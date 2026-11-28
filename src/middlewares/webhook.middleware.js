@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { errorResponse } from "../utils/responseFormatter.js";
+import logger from "../utils/logger.js";
 
 const digest = (value) =>
   crypto.createHash("sha256").update(String(value)).digest();

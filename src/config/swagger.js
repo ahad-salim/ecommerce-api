@@ -11,7 +11,7 @@ const options = {
     },
     servers: [
       {
-        url: `${process.env.APP_URL|| "http://localhost:5500"}/api/v1`,
+        url: `${process.env.APP_URL || "http://localhost:5500"}/api/v1`,
         development: "Development server",
       },
     ],
@@ -92,7 +92,16 @@ const options = {
         },
         OrderStatus: {
           type: "string",
-          enum: ["created", "pending", "successful", "failed", "expired", "refunded"],
+          enum: [
+            "pending",
+            "paid",
+            "processing",
+            "shipped",
+            "delivered",
+            "failed",
+            "cancelled",
+            "refunded",
+          ],
         },
       },
       parameters: {
