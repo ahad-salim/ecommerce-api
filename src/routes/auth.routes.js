@@ -106,43 +106,6 @@ router.post("/logout", logout);
 
 /**
  * @swagger
- * /auth/register-admin:
- *   post:
- *     summary: Create an admin account (admin only)
- *     tags: [Authentication]
- *     security:
- *       - bearerAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [name, email, password]
- *             properties:
- *               name: { type: string, example: Admin User }
- *               email: { type: string, format: email, example: admin2@example.com }
- *               password: { type: string, example: SecretPassword123! }
- *     responses:
- *       201:
- *         description: Admin account created successfully
- *       400: { $ref: "#/components/responses/ValidationError" }
- *       401: { $ref: "#/components/responses/Unauthorized" }
- *       403: { $ref: "#/components/responses/Forbidden" }
- *       409:
- *         description: User already exists
- */
-router.post(
-  "/register-admin",
-  strictLimiter,
-  authenticate,
-  authorize("admin"),
-  validate(registerSchema),
-  registerAdmin,
-);
-
-/**
- * @swagger
  * /auth/verify-email/{token}:
  *   get:
  *     summary: Verify an email address (link from the verification email)

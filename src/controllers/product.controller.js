@@ -11,8 +11,6 @@ const createProductController = async (req, res, next) => {
   try {
     const result = await createProduct(req.body);
 
-    console.log(result);
-
     return successResponse(
       res,
       "Product created sucessfully",
@@ -20,7 +18,6 @@ const createProductController = async (req, res, next) => {
       201,
     );
   } catch (error) {
-    console.error("Create product error:", error);
     next(error);
   }
 };
@@ -29,14 +26,8 @@ const getProductController = async (req, res, next) => {
   try {
     const result = await getProduct(req.params.id);
 
-    console.log(result);
-    return successResponse(
-      res,
-      "Product retrieved sucessfully",
-      result.data,
-    );
+    return successResponse(res, "Product retrieved sucessfully", result.data);
   } catch (error) {
-    console.error("get product error:", error);
     next(error);
   }
 };
@@ -45,14 +36,8 @@ const getProductsController = async (req, res, next) => {
   try {
     const result = await getProducts(req.validateQuery);
 
-    console.log(result);
-    return successResponse(
-      res,
-      "Product retrieved sucessfully",
-      result.data,
-    );
+    return successResponse(res, "Product retrieved sucessfully", result.data);
   } catch (error) {
-    console.error("get products error:", error);
     next(error);
   }
 };
@@ -68,7 +53,6 @@ const updateProductController = async (req, res, next) => {
       200,
     );
   } catch (error) {
-    console.error("update product error:", error);
     next(error);
   }
 };

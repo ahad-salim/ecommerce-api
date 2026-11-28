@@ -8,12 +8,16 @@ import {
   refreshTokenExpiryDate,
 } from "../utils/jwt.js";
 import AppError from "../utils/AppError.js";
-import { generateEmailVerificationToken, hashToken } from "../utils/emailVerificationToken.js";
+import {
+  generateEmailVerificationToken,
+  hashToken,
+} from "../utils/emailVerificationToken.js";
 import {
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from "./email.service.js";
-import crypto from "crypto"
+import crypto from "crypto";
+import logger from "../utils/logger.js";
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
@@ -60,7 +64,7 @@ async function issueRefreshToken(userId) {
   return refreshToken;
 }
 
-async function registerNewUser({ name, email, password, role = "customer", isVerified = false }) {
+async function registerNewUser({ name, email, password }) {
   const exist = await checkIfUserExist(email);
 
   if (exist) {
@@ -74,7 +78,6 @@ async function registerNewUser({ name, email, password, role = "customer", isVer
     name,
     email,
     password: await hashPassword(password),
-    role,
     isVerified: !needsVerification,
     ...(needsVerification && {
       emailVerificationToken: tokenHash,
@@ -86,8 +89,7 @@ async function registerNewUser({ name, email, password, role = "customer", isVer
     try {
       await sendVerificationEmail(newUser.email, token);
     } catch (err) {
-      console.error
-      (
+      logger.warn(
         { userId: String(newUser._id), err: err.message },
         "Verification email failed",
       );
@@ -144,8 +146,8 @@ async function resendVerificationEmail(email) {
   try {
     await sendVerificationEmail(user.email, token);
   } catch (err) {
-    console.error(
-      { userId: String(user._id), err: err.message },
+    logger.error(
+      { userId: String(user._id), err },
       "Verification email failed",
     );
   }
@@ -306,39 +308,69 @@ async function forgotPassword(email) {
   );
 
   sendPasswordResetEmail(user.email, token).catch((err) =>
-    console.error(
-      { userId: String(user._id), err: err.message },
-      "Reset email failed",
-    ),
+    logger.error({ userId: String(user._id), err }, "Reset email failed"),
   );
 }
+
+// async function resetPassword(token, newPassword) {
+//   if (typeof token !== "string" || !TOKEN_FORMAT.test(token)) {
+//     throw new AppError("Invalid or expired token", 400, "INVALID_TOKEN");
+//   }
+
+//   const user = await User.findOneAndUpdate(
+//     {
+//       passwordResetToken: hashToken(token),
+//       passwordResetExpires: { $gt: new Date() },
+//     },
+//     { $unset: { passwordResetToken: 1, passwordResetExpires: 1 } },
+//     { returnDocument: "after" },
+//   );
+
+//   if (!user) {
+//     throw new AppError("Invalid or expired token", 400, "INVALID_TOKEN");
+//   }
+
+//   await User.updateOne(
+//     { _id: user._id },
+//     {
+//       password: await hashPassword(newPassword),
+//       failedLoginAttempts: 0,
+//       lockUntil: null,
+//     },
+//   );
+
+//   await revokeAllUserTokens(user._id);
+// }
 
 async function resetPassword(token, newPassword) {
   if (typeof token !== "string" || !TOKEN_FORMAT.test(token)) {
     throw new AppError("Invalid or expired token", 400, "INVALID_TOKEN");
   }
 
+  const hashedPassword = await hashPassword(newPassword);
+
   const user = await User.findOneAndUpdate(
     {
       passwordResetToken: hashToken(token),
       passwordResetExpires: { $gt: new Date() },
     },
-    { $unset: { passwordResetToken: 1, passwordResetExpires: 1 } },
+    {
+      $set: {
+        password: hashedPassword,
+        failedLoginAttempts: 0,
+        lockUntil: null,
+      },
+      $unset: {
+        passwordResetToken: 1,
+        passwordResetExpires: 1,
+      },
+    },
     { returnDocument: "after" },
   );
 
   if (!user) {
     throw new AppError("Invalid or expired token", 400, "INVALID_TOKEN");
   }
-
-  await User.updateOne(
-    { _id: user._id },
-    {
-      password: await hashPassword(newPassword),
-      failedLoginAttempts: 0,
-      lockUntil: null,
-    },
-  );
 
   await revokeAllUserTokens(user._id);
 }

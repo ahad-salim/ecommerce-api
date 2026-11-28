@@ -12,6 +12,7 @@ import {
   getTransactionStatus,
   isValidTransId,
 } from "../utils/fapshi.js";
+import logger from "../utils/logger.js";
 
 const isObjectId = (value) =>
   typeof value === "string" && mongoose.Types.ObjectId.isValid(value);
@@ -79,7 +80,7 @@ const createCheckout = async (orderId, userId) => {
       order: order._id,
       user: userId,
       provider: "fapshi",
-      amount: order.totalAmount, 
+      amount: order.totalAmount,
     });
   } catch (err) {
     if (err.code === 11000) {
@@ -105,7 +106,6 @@ const createCheckout = async (orderId, userId) => {
 
     transId = created.transId;
 
-    
     payment.paymentUrl = created.link;
     payment.providerRef = created.transId;
     await payment.save();
@@ -113,10 +113,10 @@ const createCheckout = async (orderId, userId) => {
     // If the link was created but we could not save it, kill the link so nobody can pay for something we have no record of.
     if (transId) {
       await expirePay(transId).catch((expireErr) =>
-        console.error("EXPIRE_PAY_FAILED", {
-          payment: String(payment._id),
-          message: expireErr.message,
-        }),
+        logger.error(
+          { payment: String(payment._id), err: expireErr },
+          "EXPIRE_PAY_FAILED",
+        ),
       );
     }
 
@@ -135,7 +135,6 @@ const createCheckout = async (orderId, userId) => {
 
   return { data: toSession(payment), created: true };
 };
-
 
 async function claimPayment(paymentId, status, fields) {
   return Payment.findOneAndUpdate(
@@ -156,11 +155,14 @@ async function finalizePaidOrder(payment) {
     const current = await Order.findById(payment.order).select("status").lean();
 
     if (!current || ["cancelled", "failed"].includes(current.status)) {
-      console.error("PAYMENT_ORPHANED", {
-        payment: String(payment._id),
-        order: String(payment.order),
-        orderStatus: current?.status ?? "missing",
-      });
+      logger.error(
+        {
+          payment: String(payment._id),
+          order: String(payment.order),
+          orderStatus: current?.status ?? "missing",
+        },
+        "PAYMENT_ORPHANED",
+      );
       return;
     }
   }
@@ -179,10 +181,10 @@ async function settlePayment(payment) {
     (tx?.externalId && String(tx.externalId) !== String(payment._id));
 
   if (mismatch) {
-    console.error("PAYMENT_MISMATCH", {
-      payment: String(payment._id),
-      transId: payment.providerRef,
-    });
+    logger.error(
+      { payment: String(payment._id), transId: payment.providerRef },
+      "PAYMENT_MISMATCH",
+    );
     throw new AppError("Payment details do not match", 400, "PAYMENT_MISMATCH");
   }
 
@@ -196,11 +198,14 @@ async function settlePayment(payment) {
     if (current?.status === "successful") {
       await finalizePaidOrder(current);
     } else {
-      console.error("PAYMENT_ORPHANED", {
-        payment: String(payment._id),
-        order: String(payment.order),
-        localStatus: current?.status ?? "missing",
-      });
+      logger.error(
+        {
+          payment: String(payment._id),
+          order: String(payment.order),
+          localStatus: current?.status ?? "missing",
+        },
+        "PAYMENT_ORPHANED",
+      );
     }
 
     return { processed: Boolean(claimed) };
@@ -209,7 +214,7 @@ async function settlePayment(payment) {
   if (txStatus === "FAILED") {
     const claimed = await claimPayment(payment._id, "failed", {
       failedAt: new Date(),
-      failureReason: "PAYMENT_DECLINED", 
+      failureReason: "PAYMENT_DECLINED",
     });
 
     const current = claimed ?? (await Payment.findById(payment._id));
@@ -272,10 +277,10 @@ const getPaymentStatus = async (orderId, requester) => {
       await settlePayment(payment);
       payment = await Payment.findById(payment._id);
     } catch (err) {
-      console.error("PAYMENT_SYNC_FAILED", {
-        payment: String(payment._id),
-        message: err.message,
-      });
+      logger.error(
+        { payment: String(payment._id), err },
+        "PAYMENT_SYNC_FAILED",
+      );
     }
   }
 

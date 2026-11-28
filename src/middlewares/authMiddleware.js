@@ -1,6 +1,14 @@
 import { verifyAccessToken } from "../utils/jwt.js";
 import { errorResponse } from "../utils/responseFormatter.js";
 
+function isValidSubject(sub) {
+  if (!sub) return false;
+  if (typeof sub !== "string") return false;
+  if (sub.trim() === "") return false;
+  if (!/^[0-9a-fA-F]{24}$/.test(sub)) return false;
+  return true;
+}
+
 export default function authenticate(req, res, next) {
   try {
     const authHeader = req.headers.authorization;
@@ -18,6 +26,10 @@ export default function authenticate(req, res, next) {
     const token = parts[1];
 
     const decoded = verifyAccessToken(token);
+
+    if (!isValidSubject(decoded.sub)) {
+      return errorResponse(res, "Invalid or malformed subject", [], 401)
+    }
 
     req.user = {
       id: decoded.sub,

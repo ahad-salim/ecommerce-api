@@ -1,4 +1,5 @@
 import { errorResponse } from "../utils/responseFormatter.js";
+import logger from "../utils/logger.js";
 
 export default function errorHandler(err, req, res, next) {
   const statusCode = err.statusCode || err.status || 500;
@@ -8,7 +9,20 @@ export default function errorHandler(err, req, res, next) {
   }
 
   if (err.type === "entity.too.large") {
-    return errorResponse(res, "Request body is too large", ["PAYLOAD_TOO_LARGE"], 413);
+    return errorResponse(
+      res,
+      "Request body is too large",
+      ["PAYLOAD_TOO_LARGE"],
+      413,
+    );
+  }
+
+  if (err.name === "MulterError") {
+    const message =
+      err.code === "LIMIT_FILE_SIZE"
+        ? "Image is too large (maximum 2 MB)"
+        : "Invalid file upload";
+    return errorResponse(res, message, [err.code], 400);
   }
 
   if (err.code === 11000) {
@@ -39,8 +53,23 @@ export default function errorHandler(err, req, res, next) {
   }
 
   if (statusCode >= 500) {
-    console.error(err.stack);
-    return errorResponse(res, statusCode === 500 ? "Internal server error" : "Service temporarily unavailable", ["SERVER_ERROR"], statusCode);
+    logger.error(
+      {
+        err,
+        requestId: req.id,
+        method: req.method,
+        path: req.originalUrl.split("?")[0],
+      },
+      "Request failed",
+    );
+    return errorResponse(
+      res,
+      statusCode === 500
+        ? "Internal server error"
+        : "Service temporarily unavailable",
+      ["SERVER_ERROR"],
+      statusCode,
+    );
   }
   return errorResponse(res, err.message, err.errors || [], statusCode);
 }

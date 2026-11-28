@@ -27,11 +27,13 @@ import {
 } from "./middlewares/security.middleware.js";
 import notFound from "./middlewares/notFound.js";
 import { setupSwagger } from "./config/swagger.js";
+import logger from "./utils/logger.js";
 
 const app = express();
-app.set('trust proxy', 1)
 
 app.disable("x-powered-by");
+
+if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
 
 app.use(requestId);
 app.use(httpsOnly);
@@ -57,7 +59,7 @@ app.use(
 morgan.token("safe-url", (req) => req.originalUrl.split("?")[0]);
 app.use(
   morgan(":method :safe-url :status :res[content-length] - :response-time ms", {
-    stream: { write: (message) => console.log(message.trim()) },
+    stream: { write: (message) => logger.info(message.trim()) },
     skip: () => process.env.NODE_ENV === "test",
   }),
 );
